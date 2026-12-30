@@ -15,9 +15,6 @@ import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.Rect
 import android.graphics.Shader
-import android.graphics.drawable.AnimatedImageDrawable
-import android.graphics.drawable.AnimationDrawable
-import android.graphics.drawable.Drawable
 import android.view.Gravity
 import android.view.View
 import android.view.ViewTreeObserver
@@ -41,17 +38,13 @@ internal class PipPortrait @JvmOverloads constructor(
     private val edges = Paint()
     private val paper = context.getColor(if (context.pipDark) R.color.pip_night else R.color.pip_paper)
     private val sky = PipSky(context.pipDark)
-    private val idle = if (pose == R.drawable.pip_idle)
-        ContextCompat.getDrawable(context, R.drawable.pip_portrait_idle) as AnimationDrawable else null
-    private val still = art(idle ?: ContextCompat.getDrawable(context, pose))
-    private val done = art(null).apply { alpha = 0f }
-    private val faces = arrayOf(still, done)
+    // Their slot, with نَبْض's orb in it: the same size, the same hop, a different face.
+    private val orb = NabdOrbView(context).apply { look = lookOf(pose) }
     private val viewport = Rect()
     private var shownInWindow = false
     private val scroll = ViewTreeObserver.OnScrollChangedListener { updateMotion() }
     private val body = FrameLayout(context).apply {
-        addView(still)
-        addView(done)
+        addView(orb, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
     // Keep the touch target and accessibility bounds still while Pip moves.
     private val pip = object : FrameLayout(context) {
@@ -86,32 +79,16 @@ internal class PipPortrait @JvmOverloads constructor(
             accents.scaleX = .96f + .08f * t
             accents.scaleY = .96f + .08f * t
             accents.translationY = -3f * density * t
-            for (art in faces) {
-                art.scaleX = 1f - 0.012f * t
-                art.scaleY = 1f + 0.029f * t
-                art.rotation = 2.6f * t - 1.3f
-            }
         }
     }
-    private val settle = Runnable {
-        (done.drawable as? AnimatedImageDrawable)?.stop()
-        if (breath.isStarted && ValueAnimator.areAnimatorsEnabled()) {
-            idle?.start()
-            still.animate().alpha(1f).setDuration(145)
-            done.animate().alpha(0f).setDuration(145).withEndAction { done.setImageDrawable(null) }
-        } else {
-            still.alpha = 1f
-            done.alpha = 0f
-            done.setImageDrawable(null)
-        }
-    }
+    private val settle = Runnable { orb.look = lookOf(heldPose ?: pose) }
     private var entry: Animator? = null
     private var hop: Animator? = null
     private var entered = false
     private var heldPose: Int? = null
     private var waveNext = true
     private val hello = Runnable {
-        if (waveNext && done.alpha == 0f && breath.isStarted && ValueAnimator.areAnimatorsEnabled()) wave()
+        if (waveNext && orb.look == lookOf(pose) && breath.isStarted && ValueAnimator.areAnimatorsEnabled()) wave()
     }
     private var rise = 1f
     private val maxSize = (300 * density).roundToInt()
@@ -124,7 +101,7 @@ internal class PipPortrait @JvmOverloads constructor(
         if (interactive) pip.setOnClickListener {
             val held = heldPose
             if (held != null) greet(held, hold = true)
-            else if (waveNext && idle != null && ValueAnimator.areAnimatorsEnabled()) wave()
+            else if (waveNext && ValueAnimator.areAnimatorsEnabled()) wave()
             else {
                 waveNext = true
                 greet(R.drawable.pip_done)
@@ -134,21 +111,12 @@ internal class PipPortrait @JvmOverloads constructor(
     }
 
     private fun wave() {
-        val animation = ContextCompat.getDrawable(context, R.drawable.pip_hello) as? AnimatedImageDrawable
-            ?: return greet(R.drawable.pip_done)
         waveNext = false
         pip.removeCallbacks(hello)
         pip.removeCallbacks(settle)
+        orb.look = OrbLook.LISTENING
         entry?.end()
-        hop?.end()
-        idle?.stop()
-        still.animate().cancel()
-        done.animate().cancel()
-        still.alpha = 0f
-        done.alpha = 1f
-        done.setImageDrawable(animation)
-        animation.repeatCount = 0
-        animation.start()
+        if (hop?.isRunning != true) hop = hop().apply { start() }
         pip.postDelayed(settle, 1450)
     }
 
@@ -164,26 +132,20 @@ internal class PipPortrait @JvmOverloads constructor(
         pip.removeCallbacks(hello)
         pip.removeCallbacks(settle)
         if (!hold) pip.postDelayed(settle, 1350)
-        idle?.stop()
-        still.animate().cancel()
-        done.animate().cancel()
-        (done.drawable as? AnimatedImageDrawable)?.stop()
-        done.setImageResource(expression)
-        if (!ValueAnimator.areAnimatorsEnabled()) {
-            still.alpha = 0f
-            done.alpha = 1f
-            return
-        }
-        still.animate().alpha(0f).setDuration(140)
-        done.animate().alpha(1f).setDuration(140)
+        orb.look = lookOf(expression)
+        if (!ValueAnimator.areAnimatorsEnabled()) return
         entry?.end()
         if (hop?.isRunning != true) hop = hop().apply { start() }
     }
 
-    private fun art(drawable: Drawable?) = ImageView(context).apply {
-        scaleType = ImageView.ScaleType.FIT_CENTER
-        setImageDrawable(drawable)
-        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    private fun lookOf(expression: Int) = when (expression) {
+        R.drawable.pip_listening, R.drawable.pip_hello -> OrbLook.LISTENING
+        R.drawable.pip_thinking -> OrbLook.THINKING
+        R.drawable.pip_working -> OrbLook.ACTING
+        R.drawable.pip_paused -> OrbLook.WAITING
+        R.drawable.pip_done -> OrbLook.SUCCESS
+        R.drawable.pip_error -> OrbLook.ERROR
+        else -> OrbLook.IDLE
     }
 
     private fun key(at: Float, value: Float, curve: TimeInterpolator = EASE) =
@@ -247,7 +209,7 @@ internal class PipPortrait @JvmOverloads constructor(
         pip.layout(x, y, x + size, y + size)
         accents.layout(0, 0, width, height)
         accents.pivotY = y + size / 2f
-        for (view in arrayOf(body, still, done)) {
+        for (view in arrayOf(body, orb)) {
             view.pivotX = size / 2f
             view.pivotY = size * PAWS
         }
@@ -277,43 +239,32 @@ internal class PipPortrait @JvmOverloads constructor(
         if (!isVisible || isLaidOut) updateMotion()
     }
 
-    // Scrolling clips Pip without changing Android's visibility flags.
+    // Scrolling clips the slot without changing Android's visibility flags.
     private fun updateMotion() {
         val visible = shownInWindow && getGlobalVisibleRect(viewport)
         if (visible && ValueAnimator.areAnimatorsEnabled()) {
             if (breath.isStarted) return
-            if (idle != null) {
-                still.setImageDrawable(idle)
-                idle.start()
-            }
             breath.start()
-            if (!entered && !scene && idle != null && pip.isClickable) pip.postDelayed(hello, 7500)
+            if (!entered && !scene && pip.isClickable) pip.postDelayed(hello, 7500)
             if (!entered) enter()
-        } else if (breath.isStarted || still.drawable === idle || !visible && done.alpha != 0f) {
+        } else if (breath.isStarted || !visible) {
             entry?.end()
             hop?.end()
             breath.cancel()
-            for (art in arrayOf(still, done, accents)) {
+            for (art in arrayOf(orb, accents)) {
                 art.scaleX = 1f
                 art.scaleY = 1f
                 art.rotation = 0f
                 art.translationY = 0f
             }
-            idle?.stop()
-            still.setImageResource(pose)
             pip.removeCallbacks(hello)
             pip.removeCallbacks(settle)
-            still.animate().cancel()
-            still.alpha = 1f
-            done.animate().cancel()
-            (done.drawable as? AnimatedImageDrawable)?.stop()
-            done.setImageDrawable(null)
-            done.alpha = 0f
+            orb.look = lookOf(heldPose ?: pose)
         }
         if (visible) {
             entered = true
-            // The keyboard may have hidden Pip when dictation started.
-            if (done.drawable == null) heldPose?.let { greet(it, hold = true) }
+            // The keyboard may have hidden the slot when dictation started.
+            heldPose?.let { greet(it, hold = true) }
         }
     }
 
