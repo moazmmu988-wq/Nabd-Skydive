@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The orb, the way نَبْض draws it: obsidian glass, a champagne bezel and two gold ribbons. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:strokeColor="#8E6D2F" android:strokeWidth="1.4" android:fillColor="#00000000"
+        android:pathData="M54,20a34,34 0 1,0 0.1,0z"/>
+    <path android:fillColor="#14110C" android:pathData="M54,27a27,27 0 1,0 0.1,0z"/>
+    <path android:strokeColor="#E5C27A" android:strokeWidth="1.2" android:fillColor="#00000000"
+        android:pathData="M34,48c8,6 32,6 40,0" android:strokeAlpha="0.75"/>
+    <path android:strokeColor="#F3DCA4" android:strokeWidth="1.2" android:fillColor="#00000000"
+        android:pathData="M34,58c8,-6 32,-6 40,0" android:strokeAlpha="0.55"/>
+    <path android:strokeColor="#F3DCA4" android:strokeWidth="2.2" android:fillColor="#00000000"
+        android:pathData="M38,34a24,24 0 0,1 12,-6" android:strokeLineCap="round"/>
+</vector>

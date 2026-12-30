@@ -1,17 +1,18 @@
 <resources>
-    <color name="pip_paper">#FFF9F6</color>
-    <color name="pip_iris">#B23660</color>
-    <color name="pip_subtle">#6F5F69</color>
-    <color name="pip_mist">#FFE6EC</color>
-    <color name="pip_stroke">#EEDFE1</color>
-    <color name="pip_night">#251E2B</color>
-    <color name="pip_night_surface">#3B2F40</color>
-    <color name="pip_night_accent">#FFB2C9</color>
-    <color name="pip_night_muted">#D9C8D2</color>
-    <color name="pip_night_stroke">#5F495C</color>
-    <color name="pip_night_rose">#FFAF98</color>
-    <color name="pip_success">#107357</color>
-    <color name="pip_night_success">#89DFC4</color>
+    <!-- نَبْض's palette: cream paper and obsidian ink, with gold as the one accent. -->
+    <color name="pip_paper">#F5F1E8</color>
+    <color name="pip_iris">#8E6D2F</color>
+    <color name="pip_subtle">#6B6152</color>
+    <color name="pip_mist">#EFE7D6</color>
+    <color name="pip_stroke">#E3D9C6</color>
+    <color name="pip_night">#0E0F14</color>
+    <color name="pip_night_surface">#14161E</color>
+    <color name="pip_night_accent">#F3DCA4</color>
+    <color name="pip_night_muted">#8F94A0</color>
+    <color name="pip_night_stroke">#2A2C35</color>
+    <color name="pip_night_rose">#D46464</color>
+    <color name="pip_success">#2E8F6B</color>
+    <color name="pip_night_success">#8CD696</color>
     <style name="PipNightTheme" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/pip_night</item>
         <item name="android:statusBarColor">@android:color/transparent</item>

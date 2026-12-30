@@ -1,4 +1,6 @@
 <resources>
+    <!-- The icon's background, for every flavour. -->
+    <color name="nabd_ink">#08090C</color>
     <color name="pip_night">#222136</color>
     <color name="pip_night_surface">#37364F</color>
     <color name="pip_night_accent">#C6B9FF</color>
