@@ -83,7 +83,11 @@ class AgentDeviceTest {
                 check(waitUntil(8_000, ::opened))
             }
             if (key != null) {
+                // The app's own path: the key group, Google Gemini, the key, the model, Use.
+                field("model_keys").click()
+                visible(By.text(context.getString(R.string.provider_gemini))).click()
                 field("model_token").text = key
+                field("model_id").text = args.getString("agentModel") ?: "gemini-3.8-flash"
                 field("model_apply").click()
                 check(waitUntil(30_000) { ModelSession.current?.config?.provider == ModelProvider.GEMINI }) {
                     "The key never became a session"
