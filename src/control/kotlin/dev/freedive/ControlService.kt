@@ -158,6 +158,8 @@ class ControlService : AccessibilityService() {
         super.onServiceConnected()
         if (connected === this) return
         connection = WeakReference(this)
+        // The overlay must answer before the app has been opened since the last restart.
+        NabdSession.ensure(this)
         ChatTasks.onConnectionChanged()
         registerReceiver(lock, IntentFilter(Intent.ACTION_SCREEN_OFF))
     }

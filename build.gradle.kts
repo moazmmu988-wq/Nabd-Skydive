@@ -77,6 +77,8 @@ android {
         debug {
             versionNameSuffix = "-dev"
             enableUnitTestCoverage = true
+            // The emulator that proves a build runs is x86_64; the shipped APK stays arm64 only.
+            ndk { abiFilters += "x86_64" }
         }
     }
 }

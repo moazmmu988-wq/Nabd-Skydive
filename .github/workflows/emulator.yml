@@ -1,0 +1,52 @@
+name: emulator
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [emulator]
+
+permissions:
+  contents: read
+
+jobs:
+  goal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Android SDK
+        run: |
+          set -eu
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" >/dev/null 2>&1 || true
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Assemble the debug APKs the emulator installs
+        run: gradle :assembleControlDebug :assembleControlDebugAndroidTest --stacktrace
+      - name: Run the goal on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          NABD_GEMINI_KEY: ${{ secrets.NABD_GEMINI_KEY }}
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -skin 720x1600 -camera-back none -camera-front none
+          script: bash .github/goal-on-emulator.sh
+      - name: Keep the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: goal-evidence
+          path: out/**
+          if-no-files-found: warn

@@ -11,7 +11,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -31,8 +31,15 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
+      # Nothing is published until the code passes its own tests and lint.
+      - name: Tests and lint, before anything is published
+        run: |
+          set -eu
+          python3 -m unittest discover -q
+          gradle testTypedDebugUnitTest testAssistantDebugUnitTest testControlDebugUnitTest \
+            lintTypedDebug lintAssistantDebug lintControlDebug --stacktrace
       - name: Assemble the control flavour
-        run: gradle :assembleControlRelease -Pnabd.geminiKey="${{ secrets.GEMINI_API_KEY }}" --stacktrace
+        run: gradle :assembleControlRelease --stacktrace
       - name: Stage the APK
         run: |
           mkdir -p out
@@ -43,6 +50,6 @@ jobs:
         with:
           tag_name: latest
           name: "نبض — أحدث نسخة"
-          body: "نسخة نبض على شكل سكاي دايف. حمّل Nabd-Skydive.apk وثبته."
+          body: "نسخة نبض على شكل سكاي دايف. حمّل Nabd-Skydive.apk وثبته، وبيدخل مفتاح Gemini أول مرة بس."
           files: out/Nabd-Skydive.apk
           make_latest: true

@@ -56,37 +56,52 @@ class AgentDeviceTest {
     }
 
     private fun chooseModel() {
-        val port = requireNotNull(args.getString("agentPort")?.toIntOrNull())
-        require(port in 1..65535)
-        val model = requireNotNull(args.getString("agentModel"))
+        // A key reaches the same session the adapter reaches, without a local server.
+        val key = args.getString("agentKey")
+        val port = if (key == null) requireNotNull(args.getString("agentPort")?.toIntOrNull()).also {
+            require(it in 1..65535)
+        } else 0
+        val model = if (key == null) requireNotNull(args.getString("agentModel")) else NabdModel.PREFERRED
         device.executeShellCommand("am start -W -n ${context.packageName}/dev.freedive.ControlActivity")
         device.awaitPipHome()
         val watch = visible(view("chat_mode_watch").enabled(true))
         if (!watch.isSelected) watch.click()
         visible(view("chat_mode_watch").selected(true))
         if (!device.hasObject(view("control_toggle"))) visible(view("chat_new")).click()
-        val picker = view("control_model").enabled(true)
-        fun opened() = device.hasObject(view("login_chatgpt")) || device.hasObject(view("model_provider"))
-        visible(picker)
-        device.waitForIdle(1_200)
-        visible(picker).click()
-        if (!waitUntil(8_000, ::opened)) {
-            // A cold activity can still be animating when the first tap lands.
-            check(device.currentPackageName == context.packageName && device.hasObject(view("pip_settings")))
-            if (!opened()) device.findObjects(picker).single().click()
-            check(waitUntil(8_000, ::opened))
+        val settled = key != null && ModelSession.current?.config?.provider == ModelProvider.GEMINI
+        if (!settled) {
+            val picker = view("control_model").enabled(true)
+            fun opened() = device.hasObject(view("login_chatgpt")) || device.hasObject(view("model_provider")) ||
+                device.hasObject(view("model_token"))
+            visible(picker)
+            device.waitForIdle(1_200)
+            visible(picker).click()
+            if (!waitUntil(8_000, ::opened)) {
+                // A cold activity can still be animating when the first tap lands.
+                check(device.currentPackageName == context.packageName && device.hasObject(view("pip_settings")))
+                if (!opened()) device.findObjects(picker).single().click()
+                check(waitUntil(8_000, ::opened))
+            }
+            if (key != null) {
+                field("model_token").text = key
+                field("model_apply").click()
+                check(waitUntil(30_000) { ModelSession.current?.config?.provider == ModelProvider.GEMINI }) {
+                    "The key never became a session"
+                }
+            } else {
+                device.findObject(view("model_provider"))?.click()
+                field("model_servers").click()
+                field("model_custom").click()
+                val prefix = args.getString("agentBase")?.also { require(it.matches(Regex("[a-zA-Z0-9_-]{1,64}"))) }
+                field("model_url").text = "http://127.0.0.1:$port" + (prefix?.let { "/$it" } ?: "") + "/v1"
+                field("model_list").click()
+                visible(By.text(requireNotNull(args.getString("agentModel")))).click()
+                field("model_apply").click()
+            }
+            // The home controls are visible before the picker finishes closing.
+            visible(view("control_model"))
+            device.waitForIdle(1_200)
         }
-        device.findObject(view("model_provider"))?.click()
-        field("model_servers").click()
-        field("model_custom").click()
-        val prefix = args.getString("agentBase")?.also { require(it.matches(Regex("[a-zA-Z0-9_-]{1,64}"))) }
-        field("model_url").text = "http://127.0.0.1:$port" + (prefix?.let { "/$it" } ?: "") + "/v1"
-        field("model_list").click()
-        visible(By.text(model)).click()
-        field("model_apply").click()
-        // The home controls are visible before the picker finishes closing.
-        visible(view("control_model"))
-        device.waitForIdle(1_200)
         visible(view("pip_settings")).click()
         field("pip_sharing").click()
         val images = args.getString("agentVision") == "true"
@@ -377,6 +392,38 @@ class AgentDeviceTest {
             instrumentation.runOnMainSync { ControlService.connected?.showHandle() }
         }
         return passed
+    }
+
+    private fun arg64(name: String): String? {
+        val raw = args.getString(name)?.takeIf { it.isNotBlank() } ?: return args.getString(name)
+        return String(android.util.Base64.decode(raw, android.util.Base64.NO_WRAP), Charsets.UTF_8)
+    }
+
+    // Two goals on a real key, timed from the submit tap: one it must do, one it must refuse to guess.
+    @Test fun nabdGoalsOnDevice() {
+        val key = args.getString("agentKey") ?: return
+        require(key.isNotBlank())
+        checkEmulator()
+        val config = Configurator.getInstance()
+        val flags = config.uiAutomationFlags
+        val idle = config.waitForIdleTimeout
+        config.uiAutomationFlags = flags or UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES
+        config.waitForIdleTimeout = 160
+        device = UiDevice.getInstance(instrumentation)
+        try {
+            device.awaitControl()
+            chooseModel()
+            // Arabic does not survive an adb argument, so a goal can arrive base64 encoded.
+            val goal = arg64("agentGoal") ?: error("Missing agentGoal")
+            timedRequest(1, goal, "", args.getString("agentDestination"))
+            arg64("agentGoal2")?.takeIf { it.isNotBlank() }?.let { second ->
+                timedRequest(2, second, "", null)
+            }
+        } finally {
+            instrumentation.runOnMainSync { ControlService.connected?.hide() }
+            config.uiAutomationFlags = flags
+            config.waitForIdleTimeout = idle
+        }
     }
 
     @Test fun followARequestOnDevice() {

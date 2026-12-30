@@ -1,0 +1,78 @@
+# Who owns what in Nabd-Skydive
+
+Two agents landed on one file twice in the other repo in one night, and both times the second
+change erased the first. This map exists so that does not happen here. One owner per path. A file
+with an owner changes only through that owner: if a change needs a file that belongs to someone
+else, ask the owner and let them land it. A change that must cross areas is two commits, not one.
+
+Keep this list to the files more than one person actually touches. Everything else belongs to
+whoever last worked it, and no owner deletes another area's file, a release or a tag.
+
+```yaml
+version: 1
+
+areas:
+  build:
+    owner: build
+    paths:
+      - build.gradle.kts
+      - settings.gradle.kts
+      - gradle.properties
+      - gradle/wrapper/**
+      - keys/**
+      - .github/workflows/**
+      - .github/prepare-emulator.sh
+      - .github/goal-on-emulator.sh
+      - .github/tap.py
+
+  key-and-model:
+    owner: build
+    paths:
+      - src/control/kotlin/dev/freedive/NabdKey.kt
+      - src/control/kotlin/dev/freedive/ModelSettings.kt
+      - src/control/res/values/custom_model.xml
+      - src/control/kotlin/dev/freedive/PlannerClient.kt
+      - src/control/kotlin/dev/freedive/PlannerJson.kt
+
+  agent:
+    owner: brain
+    paths:
+      - src/control/kotlin/dev/freedive/Agent*.kt
+      - src/control/kotlin/dev/freedive/Control*.kt
+      - src/control/kotlin/dev/freedive/AndroidHandler.kt
+      - src/control/kotlin/dev/freedive/AgentPreferences.kt
+
+  screens-and-voice:
+    owner: design
+    paths:
+      - src/control/kotlin/dev/freedive/Pip*.kt
+      - src/control/kotlin/dev/freedive/Chat*.kt
+      - src/control/kotlin/dev/freedive/Voice*.kt
+      - src/control/kotlin/dev/freedive/Live*.kt
+      - src/main/res/**
+      - src/control/res/**
+
+  proof:
+    owner: proof
+    paths:
+      - src/androidTest*/**
+      - src/test*/**
+      - eval/**
+      - smoke.py
+
+  words:
+    owner: build
+    paths:
+      - docs/**
+      - README.md
+      - NOTICE
+      - LICENSE
+      - TREE.md
+```
+
+## Rules
+
+1. A file with one owner changes only through that owner.
+2. A change that must cross areas is two commits, not one.
+3. Nobody deletes a release, a tag, or a file another area owns.
+4. The APK on the release is only published by `build`, and only after tests and lint pass.
