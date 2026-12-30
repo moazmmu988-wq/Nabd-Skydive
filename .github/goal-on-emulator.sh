@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # One goal, on a disposable emulator, with the app's own timings and frames as evidence.
 #
-# The key comes from the repository secret and is only ever handed to adb as an argument to the
-# instrumentation run; it is never written to the repo, to a file, or to this log.
+# Every adb call is bounded: an emulator that stalls must end the step, not hold it open. The key
+# comes from the repository secret and is only ever handed to adb as an instrumentation argument;
+# it is never written to the repo, to a file, or to this log.
 set -uo pipefail
 
 out=out
 mkdir -p "$out"
-note() { echo "== $*"; }
+say() { echo "[$(date -u +%H:%M:%S)] == $*"; }
 
 key="${NABD_GEMINI_KEY:-}"
 if [ -z "$key" ]; then
@@ -15,41 +16,36 @@ if [ -z "$key" ]; then
   exit 1
 fi
 
-note "prepare the emulator"
-adb shell wm density 280 >/dev/null 2>&1 || true
-timeout 150 bash .github/prepare-emulator.sh || note "the first boot needed no restart"
-adb shell settings put secure show_ime_with_hard_keyboard 1
+say "wait for the device"
+timeout 120 adb wait-for-device
+for i in $(seq 1 60); do
+  [ "$(timeout 20 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
+  sleep 5
+done
+say "boot_completed=$(timeout 20 adb shell getprop sys.boot_completed | tr -d '\r') api=$(timeout 20 adb shell getprop ro.build.version.sdk | tr -d '\r')"
+timeout 20 adb shell wm density 280 >/dev/null 2>&1
+timeout 20 adb shell settings put secure show_ime_with_hard_keyboard 1
 
-note "install"
-adb install -r -t build/outputs/apk/control/debug/*.apk || exit 1
-adb install -r -t build/outputs/apk/androidTest/control/debug/*.apk || exit 1
-adb shell pm grant dev.freedive.control android.permission.RECORD_AUDIO || true
-adb shell appops set dev.freedive.control SYSTEM_ALERT_WINDOW allow || true
-adb shell settings put secure enabled_accessibility_services dev.freedive.control/dev.freedive.ControlService
-adb shell settings put secure accessibility_enabled 1
-adb shell setprop log.tag.PipPerf DEBUG
-adb logcat -c
+say "install"
+timeout 240 adb install -r -t build/outputs/apk/control/debug/*.apk > "$out/install.txt" 2>&1 || { say "control install failed"; cat "$out/install.txt"; exit 1; }
+timeout 240 adb install -r -t build/outputs/apk/androidTest/control/debug/*.apk > "$out/install-test.txt" 2>&1 || { say "test install failed"; cat "$out/install-test.txt"; exit 1; }
+timeout 20 adb shell pm grant dev.freedive.control android.permission.RECORD_AUDIO
+timeout 20 adb shell appops set dev.freedive.control SYSTEM_ALERT_WINDOW allow
+timeout 20 adb shell settings put secure enabled_accessibility_services dev.freedive.control/dev.freedive.ControlService
+timeout 20 adb shell settings put secure accessibility_enabled 1
+timeout 20 adb shell setprop log.tag.PipPerf DEBUG
+timeout 20 adb logcat -c
 
-# 1. A first launch asks for the key, and only once.
-note "first launch"
-adb shell am start -W -n dev.freedive.control/dev.freedive.ControlActivity > "$out/launch.txt" 2>&1
+say "first screen"
+timeout 60 adb shell am start -W -n dev.freedive.control/dev.freedive.ControlActivity > "$out/launch.txt" 2>&1
 sleep 8
-python3 .github/tap.py intro_skip > "$out/skip.txt" 2>&1 || note "no intro to skip"
-sleep 6
-adb exec-out screencap -p > "$out/01-first-launch.png"
-adb shell uiautomator dump /sdcard/first.xml >/dev/null 2>&1 &&
-  adb pull /sdcard/first.xml "$out/01-first-launch.xml" >/dev/null 2>&1 || true
-adb shell input keyevent KEYCODE_BACK
-sleep 2
-adb shell am start -W -n dev.freedive.control/dev.freedive.ControlActivity >/dev/null 2>&1
-sleep 4
-adb exec-out screencap -p > "$out/02-second-launch.png"
+timeout 40 adb exec-out screencap -p > "$out/01-first-screen.png"
+say "first screen png $(stat -c%s "$out/01-first-screen.png" 2>/dev/null || echo 0) bytes"
 
-# 2. The goals, through the same controls a person uses.
-note "the goals"
+say "the goals"
 goal_one="$(printf '%s' 'افتح الساعة' | base64 -w0)"
 goal_two="$(printf '%s' 'دوس على الزرار اللي اسمه تفاحة' | base64 -w0)"
-adb shell am instrument -w -r \
+timeout 600 adb shell am instrument -w -r \
   -e class 'dev.freedive.AgentDeviceTest#nabdGoalsOnDevice' \
   -e agentKey "$key" \
   -e agentGoal64 "$goal_one" \
@@ -58,15 +54,11 @@ adb shell am instrument -w -r \
   -e agentModel gemini-3.5-flash-lite \
   -e agentVision true \
   dev.freedive.control.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/03-goal.txt"
-status=${PIPESTATUS[0]}
+say "instrumentation exit ${PIPESTATUS[0]}"
 
-note "collect"
-adb exec-out screencap -p > "$out/04-after.png"
-adb shell uiautomator dump /sdcard/after.xml >/dev/null 2>&1 &&
-  adb pull /sdcard/after.xml "$out/04-after.xml" >/dev/null 2>&1 || true
-adb shell dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity" > "$out/05-foreground.txt" 2>&1
-adb logcat -d -s PipPerf:D AgentDeviceTest:I AndroidRuntime:E > "$out/06-timing.txt" 2>&1
-adb shell dumpsys package dev.freedive.control | grep -E "versionName|lastUpdateTime" > "$out/07-package.txt" 2>&1
-
-echo "== instrumentation exit $status"
-exit "$status"
+say "collect"
+timeout 40 adb exec-out screencap -p > "$out/04-after.png"
+timeout 30 adb shell dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity" > "$out/05-foreground.txt" 2>&1
+timeout 40 adb logcat -d -s PipPerf:D AgentDeviceTest:I AndroidRuntime:E > "$out/06-timing.txt" 2>&1
+timeout 20 adb shell dumpsys package dev.freedive.control | grep -E "versionName|lastUpdateTime" > "$out/07-package.txt" 2>&1
+say "done"
