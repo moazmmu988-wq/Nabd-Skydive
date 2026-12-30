@@ -63,7 +63,7 @@ jobs:
           cores: 4
           ram-size: 4096M
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -skin 720x1600 -camera-back none -camera-front none
+          emulator-options: -no-window -gpu swiftshader -no-snapshot -noaudio -no-boot-anim -skin 720x1600 -camera-back none -camera-front none
           script: bash .github/goal-on-emulator.sh
       - name: Keep the evidence
         if: always()
