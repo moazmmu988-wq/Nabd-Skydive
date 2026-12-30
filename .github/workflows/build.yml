@@ -32,7 +32,7 @@ jobs:
         with:
           gradle-version: '8.11.1'
       - name: Assemble the control flavour
-        run: gradle :assembleControlRelease --stacktrace
+        run: gradle :assembleControlRelease -Pnabd.geminiKey="${{ secrets.GEMINI_API_KEY }}" --stacktrace
       - name: Stage the APK
         run: |
           mkdir -p out

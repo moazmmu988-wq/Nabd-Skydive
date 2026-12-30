@@ -55,6 +55,10 @@ android {
 
     defaultConfig {
         applicationId = "dev.freedive"
+        // The key is injected at build time from the CI secret, exactly as نَبْض does it, and
+        // compiles to an empty string when the property is absent, so a local build has no key.
+        val geminiKey = (project.findProperty("nabd.geminiKey") as String?) ?: ""
+        buildConfigField("String", "GEMINI_API_KEY", "\"$geminiKey\"")
         // His phone is arm64; the other three ABIs were 78 MB of the 103 MB APK.
         ndk { abiFilters += listOf("arm64-v8a") }
         minSdk = 26
