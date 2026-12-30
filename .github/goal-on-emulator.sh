@@ -55,6 +55,7 @@ adb shell am instrument -w -r \
   -e agentGoal64 "$goal_one" \
   -e agentGoal264 "$goal_two" \
   -e agentDestination com.google.android.deskclock \
+  -e agentModel gemini-3.5-flash-lite \
   -e agentVision true \
   dev.freedive.control.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/03-goal.txt"
 status=${PIPESTATUS[0]}
