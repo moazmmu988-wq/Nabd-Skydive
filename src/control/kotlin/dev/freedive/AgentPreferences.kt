@@ -28,13 +28,8 @@ internal val PlannerConfig.supportsLiveVideo: Boolean
     get() = (provider == ModelProvider.OPENAI || provider == ModelProvider.GEMINI) &&
         account == null && isValid && !isRealtime
 
-// A key on Gemini can predict while he is still speaking; the account route is OpenAI's.
 internal val PlannerConfig.supportsEarlyPlanning: Boolean
-    get() = isValid && when (provider) {
-        ModelProvider.CHATGPT -> account != null
-        ModelProvider.GEMINI -> account == null && token.isNotEmpty()
-        else -> false
-    }
+    get() = provider == ModelProvider.CHATGPT && account != null && isValid
 
 // A different account can use the same model ID. Keep consent in this session.
 internal enum class ScreenAccess { GOAL, CONTROLS, IMAGES }
@@ -44,8 +39,6 @@ internal var Context.agentScreenAccess: Boolean
     set(value) {
         val session = ModelSession.current ?: return
         session.access = if (value) ScreenAccess.CONTROLS else ScreenAccess.GOAL
-        // Screen access is the switch that makes a prediction possible at all, and he wants it on.
-        if (value) session.earlyPlanning = planWhileListening && !followUpVoiceEnabled
         if (!value) {
             session.earlyPlanning = false
             session.live = false
@@ -53,17 +46,9 @@ internal var Context.agentScreenAccess: Boolean
         }
     }
 
-internal var Context.planWhileListening: Boolean
-    get() = getSharedPreferences("control_options", Context.MODE_PRIVATE)
-        .getBoolean("plan_while_listening", true)
-    set(value) {
-        getSharedPreferences("control_options", Context.MODE_PRIVATE).edit { putBoolean("plan_while_listening", value) }
-    }
-
 internal var Context.earlyPlanning: Boolean
     get() = ModelSession.current?.earlyPlanning == true && quickNavigation
     set(value) {
-        planWhileListening = value
         ModelSession.current?.earlyPlanning = value && quickNavigation && !followUpVoiceEnabled
     }
 

@@ -41,15 +41,6 @@
     <string name="model_input_limit">This request is too large. Shorten the goal or choose another model.</string>
     <string name="model_output_limit">The reply was cut short. Try a simpler task or another model.</string>
     <string name="model_timeout">The model timed out. No action taken.</string>
-    <string name="nabd_key_what">Paste a Gemini API key. \u0646\u0628\u0636 asks once and keeps it on this phone.</string>
-    <string name="nabd_key_hint">Gemini API key</string>
-    <string name="nabd_key_where">Create one at aistudio.google.com/apikey, then paste it here. The key is sealed with the keystore on this phone and sent only to Google.</string>
-    <string name="nabd_key_save">Save key</string>
-    <string name="nabd_key_checking">Checking the key with Google…</string>
-    <string name="nabd_key_missing">Paste a key first.</string>
-    <string name="nabd_key_failed">The keystore on this phone refused to seal the key, so it was not saved.</string>
-    <string name="nabd_key_ready">A key is already saved. Paste a new one to replace it.</string>
-    <string name="nabd_key_forget">Forget the key</string>
     <item type="id" name="model_url" />
     <item type="id" name="model_id" />
     <item type="id" name="model_token" />

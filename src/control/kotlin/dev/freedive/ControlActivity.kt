@@ -420,11 +420,6 @@ class ControlActivity : Activity() {
         super.onResume()
         if (!::status.isInitialized) return
         if (dark != pipDark) return recreate()
-        // No session is the first launch: the one thing the app needs is the key.
-        if (NabdSession.ensure(this) == null && NabdKey.claimFirstAsk(this)) {
-            startActivity(Intent(this, ModelSettings::class.java))
-            return
-        }
         ChatTasks.observe(updateChat)
         updateChat()
     }

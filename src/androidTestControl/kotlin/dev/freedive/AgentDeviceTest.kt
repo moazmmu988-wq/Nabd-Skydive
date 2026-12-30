@@ -61,7 +61,7 @@ class AgentDeviceTest {
         val port = if (key == null) requireNotNull(args.getString("agentPort")?.toIntOrNull()).also {
             require(it in 1..65535)
         } else 0
-        val model = if (key == null) requireNotNull(args.getString("agentModel")) else NabdModel.PREFERRED
+        val model = if (key == null) requireNotNull(args.getString("agentModel")) else "gemini-3.8-flash"
         device.executeShellCommand("am start -W -n ${context.packageName}/dev.freedive.ControlActivity")
         device.awaitPipHome()
         val watch = visible(view("chat_mode_watch").enabled(true))
