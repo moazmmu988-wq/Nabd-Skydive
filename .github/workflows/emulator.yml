@@ -29,6 +29,28 @@ jobs:
           gradle-version: '8.11.1'
       - name: Assemble the debug APKs the emulator installs
         run: gradle :assembleControlDebug :assembleControlDebugAndroidTest --stacktrace
+      # The runner is a VM; without this the emulator boots unaccelerated and times out.
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+      - name: Fetch the system image, retrying a flaky download
+        timeout-minutes: 8
+        env:
+          IMAGE: "system-images\x3Bandroid-35\x3Bgoogle_apis\x3Bx86_64"
+        run: |
+          for delay in 0 5 15
+          do
+            sleep "$delay"
+            if "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install emulator "$IMAGE" < <(yes) > /dev/null
+            then
+              exit 0
+            fi
+            echo "::warning::Android SDK download failed for $IMAGE"
+          done
+          exit 1
       - name: Run the goal on the emulator
         uses: reactivecircus/android-emulator-runner@v2
         env:
