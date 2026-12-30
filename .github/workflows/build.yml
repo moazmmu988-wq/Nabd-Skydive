@@ -1,0 +1,48 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Android SDK
+        run: |
+          set -eu
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          if [ -d "$SDK/platforms/android-36" ] && [ -d "$SDK/build-tools/36.0.0" ]; then
+            echo "android-36 and build-tools 36.0.0 are already on this runner"
+            exit 0
+          fi
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" 2>&1 | tail -2
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Assemble the control flavour
+        run: gradle :assembleControlRelease --stacktrace
+      - name: Stage the APK
+        run: |
+          mkdir -p out
+          cp build/outputs/apk/control/release/*.apk out/Nabd-Skydive.apk
+          ls -l out
+      - name: Publish
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: "نبض — أحدث نسخة"
+          body: "نسخة نبض على شكل سكاي دايف. حمّل Nabd-Skydive.apk وثبته."
+          files: out/Nabd-Skydive.apk
+          make_latest: true

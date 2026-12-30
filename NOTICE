@@ -1,0 +1,10 @@
+نبض — Skydive shape
+
+This repository is a fork of Freedive (https://github.com/LarryWg/freedive) at commit
+231a5fb9155ac2b49ae3afd0502310d77be811e8, licensed under the MIT License (see LICENSE).
+
+Changes made in this fork: the application label and the accessibility service label read
+«نبض», the release is signed with a fixed key kept in keys/nabd.jks so every build installs
+over the last, and the APK ships arm64-v8a only.
+
+Upstream documentation under docs/ describes Freedive and is kept as it is.
